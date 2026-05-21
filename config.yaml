@@ -1,0 +1,136 @@
+# BYBIT V5 TRADING BOT — MASTER CONFIGURATION
+# All tunable parameters.  Environment variables override YAML values.
+# Secret values (API keys) MUST live in .env, NOT here.
+
+# ─── General ──────────────────────────────────────────────────────────────────
+general:
+  default_asset: "XAUUSDT"
+  gold_only_mode: true                     # Default mode — rotate only after 4h no setup
+  gold_only_timeout_hours: 4
+  test_mode: true                          # true = dry run (no orders, no transfers, log only)
+  heartbeat_interval_seconds: 10
+  process_kill_on_api_timeout: true
+  max_requests_per_5_seconds: 120
+
+# ─── Lot Sizing ───────────────────────────────────────────────────────────────
+lot_sizing:
+  # Options: "RISK_BASED_AUTO" | "MINIMUM_LOT" | "MANUAL_FIXED"
+  mode: "RISK_BASED_AUTO"
+
+  risk_based_auto:
+    max_risk_per_trade_pct: 0.5            # Hard cap: 0.5% of Trading Account
+    kelly_fraction: 0.25                   # Quarter-Kelly for sizing aggression
+    round_direction: "DOWN"                # Always round down to valid lot step
+
+  minimum_lot:
+    allow_oversized_risk: false            # If true, allows >1.5% risk on tight stops
+    max_acceptable_risk_pct: 1.5           # Only used if above is true
+
+  manual_fixed:
+    global_default: 0.05
+    asset_specific:
+      XAUUSDT: null                        # null = fallback to global_default
+      BTCUSDT: null
+      ETHUSDT: null
+      SOLUSDT: null
+      EURUSDT: null
+      GBPUSDT: null
+
+# ─── Leverage ─────────────────────────────────────────────────────────────────
+leverage:
+  default: 10
+  asset_overrides:
+    XAUUSDT: 10
+    BTCUSDT: 5
+    ETHUSDT: 5
+    SOLUSDT: 5
+    EURUSDT: 20
+    GBPUSDT: 20
+  max_margin_pct: 25                       # Never use more than 25% of Trading Account as margin
+
+# ─── Risk ─────────────────────────────────────────────────────────────────────
+risk:
+  max_risk_per_trade_pct: 0.5
+  max_daily_drawdown_pct: 3.0
+  max_total_drawdown_pct: 8.0
+  vault_transfer_pct: 50                   # 50% of winning trade profit → Vault
+  kelly_fraction: 0.25                     # Quarter-Kelly
+
+# ─── Drawdown ─────────────────────────────────────────────────────────────────
+drawdown:
+  daily_limit_pct: 3.0                     # Stop for 24h if hit
+  total_limit_pct: 8.0                     # Kill switch — manual restart only
+  cooldown_hours_daily: 24
+  cooldown_hours_total: 999999             # Effectively permanent
+
+# ─── Strategy ─────────────────────────────────────────────────────────────────
+strategy:
+  timeframes:
+    trend: "4h"
+    structure: "1h"
+    entry: "15m"
+
+  indicators:
+    rsi_period: 14
+    atr_period: 14
+    atr_multiplier_stop: 1.5               # Stop = 1.5 × ATR
+    min_risk_reward: 2.0                   # Minimum 1:2 RR
+    scale_out_pct: 50                      # Scale out 50% at 1R
+    scale_out_target: 1.0                  # First target at 1R
+    trail_target_min: 2.0                  # Let remainder run to 2R
+    trail_target_max: 3.0                  # Max trailing target
+
+  entry:
+    rsi_long_max: 60                       # RSI < 60 for long entry
+    rsi_short_min: 40                      # RSI > 40 for short entry
+
+  asset_rotation:
+    min_atr_ratio: 1.0                     # ATR / ATR(20) — skip if < 1.0
+    min_trend_score: 70                    # Score 0-100, must exceed to rotate
+    atr_lookback: 20
+
+# ─── Assets Tracked ──────────────────────────────────────────────────────────
+assets:
+  primary: "XAUUSDT"
+  watchlist:
+    - "XAUUSDT"
+    - "BTCUSDT"
+    - "ETHUSDT"
+    - "SOLUSDT"
+  liquidity_threshold: 0.75                # Correlation liquidity score minimum
+
+# ─── Exchange ────────────────────────────────────────────────────────────────
+exchange:
+  name: "bybit"
+  testnet: false                           # Set true for testnet
+  recv_window: 5000
+
+# ─── Database ─────────────────────────────────────────────────────────────────
+database:
+  type: "sqlite"                           # "sqlite" | "postgresql"
+  sqlite_path: "data/trade_journal.db"
+  postgres_dsn: null                       # "postgresql://user:pass@host:5432/trading"
+
+# ─── Alerts ───────────────────────────────────────────────────────────────────
+alerts:
+  telegram:
+    enabled: false
+    bot_token_env: "TELEGRAM_BOT_TOKEN"
+    chat_id_env: "TELEGRAM_CHAT_ID"
+  discord:
+    enabled: false
+    webhook_url_env: "DISCORD_WEBHOOK_URL"
+  notify_on:
+    - ENTRY
+    - EXIT
+    - PROFIT_TRANSFER
+    - DRAWDOWN_WARNING
+    - KILL_SWITCH
+    - HEARTBEAT_FAILURE
+
+# ─── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level: "INFO"                            # DEBUG | INFO | WARNING | ERROR
+  file: "logs/bot.log"
+  max_bytes: 52428800                      # 50 MB
+  backup_count: 5
